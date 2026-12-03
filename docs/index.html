@@ -282,6 +282,11 @@ canvas.addEventListener('pointerup', (e) => {
       return;
     }
   }
+  // Bottom-right native holon-draw pill: open CIRIS Web4 Draft 0.6 PDF
+  if (web4PillRect && mx >= web4PillRect.x0 && mx <= web4PillRect.x1 && my >= web4PillRect.y0 && my <= web4PillRect.y1) {
+    window.open('CIRIS_Web4_Draft_0.6.pdf', '_blank', 'noopener');
+    return;
+  }
   // Clicking the top story bubble advances to the next beat (or returns to globe if exploring a city)
   if (my < 110) {
     if (exploreMode && exploreInTown) { exploreInTown = false; userZoom = 1.0; }
@@ -1022,6 +1027,7 @@ function wrapLines(str, maxChars) {
   return lines;
 }
 
+let web4PillRect = null;
 function emitStoryBubble(Wcss, Hcss) {
   const compact = Wcss < 680;
   let title, sub, col;
@@ -1066,6 +1072,20 @@ function emitStoryBubble(Wcss, Hcss) {
   const sy0 = ty0 + etList.length * tLineH + 3;
   for (let i = 0; i < esList.length; i++) {
     drawRun(esList[i], sx, sy0 + i * sLineH, RGBA.muted);
+  }
+  // Subtle bottom-right native holon-draw pill linking to CIRIS Web4 Draft 0.6 (PDF)
+  const pdfLabel = placeRun(compact ? 'Web4 0.6 PDF' : 'CIRIS Web4 Draft 0.6 (PDF)', LSTYLE.SUB);
+  if (pdfLabel) {
+    const pw = pdfLabel.w / dpr + 30;
+    const ph = 28;
+    const px = Wcss - 14 - pw * 0.5;
+    const py = Hcss - 14 - ph * 0.5;
+    const pEdge = [RGBA.green[0], RGBA.green[1], RGBA.green[2], 165];
+    screenBg.add(px * dpr, py * dpr, 0, pw * dpr, ph * dpr, 0, 10 * dpr, 0, 0, 0, pEdge, 0);
+    screenFg.add(px * dpr, py * dpr, 0, (pw - 2.5) * dpr, (ph - 2.5) * dpr, 0, 8.5 * dpr, 0, 0, 0, RGBA.plaque, 0);
+    screenDots.add((px - pw * 0.5 + 11) * dpr, py * dpr, 0, 3.0 * dpr, 0, 0, 0, 0, 0, 0, RGBA.green, 0);
+    drawRun(pdfLabel, px + 5, py, RGBA.white);
+    web4PillRect = { x0: px - pw * 0.5, x1: px + pw * 0.5, y0: py - ph * 0.5, y1: py + ph * 0.5 };
   }
   return y + h;
 }

@@ -263,7 +263,7 @@ From this 4-tuple, **every screen in the 80+ CSD catalog** can be constructed fr
   Reticulum transport (hybrid X25519 + ML-KEM-768 link KEX), 26 Tier-1 constitutional `MessageType`s +
   3 Tier-2 `Opaque*` channels, 15 signed `EnvelopeKind`s, and the full streaming-media tier (realtime
   A/V with Opus/AV1 codecs, per-hop transit keys, application-layer multicast, MLS/TreeKEM rekey,
-  fountain blob swarm); `ciris-persist` provides the 3-backend (`memory`/`sqlite`/`postgres`) store,
+  encrypted community file/blob replication); `ciris-persist` provides the 3-backend (`memory`/`sqlite`/`postgres`) store,
   typed `EnvelopeCore`/`RowMirror` binding, 9-axis `ContextualIntegrity` mesh crossing (`enter_mesh` /
   `widen_audience`), chunk-DAG + stream-STH store, and the v4 hardware-amended genesis bundle.
 - **Current client (shipping):** [`CIRISClient`](https://github.com/CIRISAI/CIRISClient) ships a
