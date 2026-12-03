@@ -98,13 +98,16 @@ pub enum ChoiceRole {
     Moderation,
 }
 
-/// Localized or referenced human-readable text (CC 5.4.3).
+/// Localized or referenced human-readable text (CC 5.4.3 / RC23 choice_item.cddl).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TextRef {
     pub id: String,
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub params: Option<HashMap<String, serde_json::Value>>,
+    /// Present only when not in the requested locale (CC RC23).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lang: Option<String>,
 }
 
 impl TextRef {
@@ -113,6 +116,7 @@ impl TextRef {
             id: id.into(),
             text: text.into(),
             params: None,
+            lang: None,
         }
     }
 }
@@ -266,6 +270,9 @@ pub struct ChoiceAnswer {
     pub state: AnswerState,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
+    /// Ranked choice of option values, best first (CC 4.5.13 / RC23).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ranking: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub at_ms: Option<u64>,
     pub shown_digest: String,
@@ -284,6 +291,9 @@ pub struct ChoiceItem {
     pub policy: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<ChoiceOption>,
+    /// For `kind = choice`: the person ranks up to this many options, counted by instant runoff (CC 4.5.13 / RC23).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ranked: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub entry: Option<EntrySpec>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -452,6 +462,7 @@ mod tests {
                 provenance: FactProvenance::ByRule,
             }],
             policy: "self_choice".to_string(),
+            ranked: None,
             options: vec![
                 ChoiceOption {
                     value: "trace_consent_yes".to_string(),
@@ -567,6 +578,7 @@ mod tests {
         item.answer = Some(ChoiceAnswer {
             state: AnswerState::Signed,
             value: Some("trace_consent_no".to_string()),
+            ranking: None,
             at_ms: Some(1730764800000),
             shown_digest: "sha256-dummy-digest-trace-consent".to_string(),
             rows: None,

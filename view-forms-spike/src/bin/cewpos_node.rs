@@ -1,9 +1,10 @@
-//! cewpos-node — Full-stack CEWPOS node consuming `ciris-server` (`branch = "release/0.5.250"`) directly as a crate.
+//! cewpos-node — Full-stack CEWPOS node consuming `ciris-server` (`branch = "feat/0.6-v62-47"`, 0.6 candidate) directly as a crate.
 //!
 //! Implements [`ciris_server::Adapter`] and boots [`ciris_server::serve_with_adapter`] over the
-//! single shared `ciris_server::ciris_persist::prelude::Engine` (`v61.4.2`) and `ciris-edge` (`v45.1.7`),
-//! while mounting CEWPOS's 3D Bevy / `CIRISHolon` (`holon-draw`) deferral-vote projection routes
-//! (`/cewpos/v1/wizard-deferrals`, `/cewpos/v1/scene`, `/cewpos/v1/csd5-holon-draw`) onto the same listener.
+//! single shared `ciris_server::ciris_persist::prelude::Engine` (`v62.0.2`), `ciris-edge` (`v47.0.0`),
+//! and `ciris-verify` (`v23.9.0`), while mounting CEWPOS's 3D Bevy / `CIRISHolon` (`holon-draw`)
+//! deferral-vote projection routes (`/cewpos/v1/wizard-deferrals`, `/cewpos/v1/scene`,
+//! `/cewpos/v1/csd5-holon-draw`) onto the same listener.
 
 use std::path::PathBuf;
 
@@ -36,7 +37,7 @@ impl Adapter for CewposFullStackAdapter {
 
     fn status(&self) -> AdapterStatus {
         AdapterStatus {
-            adapter_id: "cewpos-holon-3d-v0.5.250".to_string(),
+            adapter_id: "cewpos-holon-3d-0.6-candidate".to_string(),
             running: true,
         }
     }
@@ -54,7 +55,7 @@ impl Adapter for CewposFullStackAdapter {
                         let active = wiz.active_deferral_vote();
                         let (scene_3d, holon_frame) = view_deferral_vote(&active);
                         Json(serde_json::json!({
-                            "server_tag": "v0.5.250",
+                            "server_tag": "0.6-candidate (feat/0.6-v62-47)",
                             "node_key_id": node_key,
                             "active_deferral_vote": active,
                             "holon_frame": holon_frame,
@@ -116,8 +117,8 @@ impl Adapter for CewposFullStackAdapter {
 async fn main() -> anyhow::Result<()> {
     let home = std::env::var("CIRIS_HOME")
         .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("/tmp/ciris_cewpos_243"));
-    let key_id = std::env::var("CIRIS_KEY_ID").unwrap_or_else(|_| "cewpos-243-node".to_string());
+        .unwrap_or_else(|_| PathBuf::from("/tmp/ciris_cewpos_06"));
+    let key_id = std::env::var("CIRIS_KEY_ID").unwrap_or_else(|_| "cewpos-06-node".to_string());
     ciris_server::init_tracing_with(Some(&home.join("logs")));
     let mut cfg = ServerConfig::from_home(home, key_id)?;
     if let Ok(addr_str) = std::env::var("CIRIS_LISTEN_ADDR") {

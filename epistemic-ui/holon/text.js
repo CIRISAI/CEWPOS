@@ -6,11 +6,11 @@
 // in an atlas page; the drawer (`./draw.js`, kind 11 `run`) tints it. Nothing here knows a
 // glyph, a font file or a language.
 //
-//   const text = createTextProvider(gl, { dpr });
+//   const text = createTextProvider(gl, { dpr });         // setDpr(d) when the ratio changes
 //   const drawer = createDrawer(gl, { text });
 //   each frame:  text.beginFrame();  const r = text.place('PASS', 2);  ... pack a run ...
 //
-// place(text, style) -> { w, h, u0, v0, u1, v1, page, advance, epoch }, in DEVICE pixels.
+// place(text, style) -> { w, h, u0, v0, u1, v1, page, advance, epoch, drawn }, in DEVICE pixels.
 //   - The SAME object is returned for the same (text, style) while it is cached: a cache
 //     hit allocates nothing. Do not write to it.
 //   - w by h is the run's rectangle: draw it at exactly that size, centred where the text
@@ -20,6 +20,9 @@
 //     `advance` (= w - 2) is the platform's advance for the string.
 //   - An empty string gives w = 0 (draw nothing).
 //   - A string wider than a page is cut at the page's width.
+//   - `drawn` says whether the run shows the string as given (the screen standard's L12 asks):
+//     0 whole, 1 CUT (wider than a page), 2 CHANGED (its style changed the case). A host passes
+//     it to the core as the 8th number of `host_text` (holon-draw's `Drawn`).
 //
 // STYLES, by number (CSS px times dpr gives the device size):
 //   0 body     13px monospace
@@ -27,6 +30,11 @@
 //   2 status   16px monospace bold
 //   3 button   13px sans-serif
 //   4 small    11px monospace
+// A host may add its own styles with `options.styles` (an array of { px, weight ('' or
+// 'bold ' or a CSS weight and a space), family (a CSS font-family list, so a webfont the page
+// has loaded works), upper, spacing (em) }); they are numbered from 5 on, in the order given,
+// so the five above keep their numbers. A webfont not yet loaded rasterises in a fallback: a
+// host that waits for `document.fonts.ready` and then calls setDpr(provider.dpr) gets it.
 // Colour is not part of a style. Letter-spacing uses the 2D context's `letterSpacing`
 // where it exists; where it does not (older engines) the heading is drawn unspaced.
 //
@@ -49,6 +57,14 @@
 // GL STATE. place() on a cache miss uploads; it saves and puts back the TEXTURE_2D binding
 // of the active unit, UNPACK_FLIP_Y_WEBGL and UNPACK_PREMULTIPLY_ALPHA_WEBGL, and changes
 // nothing else. A cache hit touches no GL state. texture(page) and stats() touch none.
+//
+// WEBGPU. `createTextProviderWebGPU(device, options)` is the same provider (the same
+// rasterisation, shelves, place(), epoch, eviction, styles and stats; the code is shared)
+// for `./draw-webgpu.js`: texture(page) is then a GPUTexture, r8unorm, coverage in red,
+// made with TEXTURE_BINDING | COPY_DST | RENDER_ATTACHMENT, and a cache miss uploads its
+// region with device.queue.copyExternalImageToTexture (premultipliedAlpha: true, so red is
+// the coverage, as the GL page's alpha is). pageSize is capped at
+// device.limits.maxTextureDimension2D. It touches no host state.
 
 const MONO = '"SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace';
 const SANS = '-apple-system, "Segoe UI", sans-serif';
@@ -71,12 +87,64 @@ const EMPTY = Object.freeze({ w: 0, h: 0, u0: 0, v0: 0, u1: 0, v1: 0, page: 0, a
 
 /**
  * @param {WebGLRenderingContext|WebGL2RenderingContext} gl the host's context
- * @param {{dpr?: number, pageSize?: number, maxPages?: number}} [options]
+ * @param {{dpr?: number, pageSize?: number, maxPages?: number, styles?: Array<{px:number, weight?:string, family?:string, upper?:boolean, spacing?:number}>}} [options]
  */
 export function createTextProvider(gl, options) {
+  return makeProvider({
+    maxTexture: () => gl.getParameter(gl.MAX_TEXTURE_SIZE) | 0,
+    create(pageSize) {
+      const tex = gl.createTexture();
+      const prev = gl.getParameter(gl.TEXTURE_BINDING_2D);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.ALPHA, pageSize, pageSize, 0, gl.ALPHA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindTexture(gl.TEXTURE_2D, prev);
+      return tex;
+    },
+    upload(tex, x, y, canvas) {
+      const prev = gl.getParameter(gl.TEXTURE_BINDING_2D);
+      const flip = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);
+      const premul = gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.ALPHA, gl.UNSIGNED_BYTE, canvas);
+      gl.bindTexture(gl.TEXTURE_2D, prev);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flip);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premul);
+    },
+    remove(tex) { gl.deleteTexture(tex); },
+  }, options);
+}
+
+/**
+ * The same provider for a WebGPU host (`./draw-webgpu.js`); texture(page) is a GPUTexture.
+ * @param {GPUDevice} device the host's device
+ * @param {{dpr?: number, pageSize?: number, maxPages?: number, styles?: Array<{px:number, weight?:string, family?:string, upper?:boolean, spacing?:number}>}} [options]
+ */
+export function createTextProviderWebGPU(device, options) {
+  const T = GPUTextureUsage;
+  return makeProvider({
+    maxTexture: () => device.limits.maxTextureDimension2D | 0,
+    create(pageSize) {
+      return device.createTexture({ label: 'holon-draw atlas page', size: [pageSize, pageSize], format: 'r8unorm', usage: T.TEXTURE_BINDING | T.COPY_DST | T.RENDER_ATTACHMENT });
+    },
+    upload(tex, x, y, canvas) {
+      device.queue.copyExternalImageToTexture({ source: canvas, flipY: false }, { texture: tex, origin: [x, y], premultipliedAlpha: true }, [canvas.width, canvas.height]);
+    },
+    remove(tex) { tex.destroy(); },
+  }, options);
+}
+
+// The provider, whatever holds its pages: `gpu` makes a page, uploads a region from the
+// scratch canvas, and deletes a page; everything else is here, once.
+function makeProvider(gpu, options) {
   options = options || {};
-  const dpr = options.dpr > 0 ? +options.dpr : (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1);
-  const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) | 0;
+  let dpr = options.dpr > 0 ? +options.dpr : (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1);
+  const maxTex = gpu.maxTexture();
   const pageSize = Math.max(64, Math.min(options.pageSize | 0 || 2048, maxTex));
   const maxPages = Math.max(1, Math.min(options.maxPages | 0 || 4, 4));
 
@@ -86,20 +154,22 @@ export function createTextProvider(gl, options) {
   if (!ctx) throw new Error('holon-draw text: no 2D canvas context to rasterise with');
   const hasSpacing = 'letterSpacing' in ctx;
 
+  const defs = STYLES.concat((options.styles || []).map((s) => ({
+    px: +s.px > 0 ? +s.px : 13, weight: s.weight || '', family: s.family || SANS, upper: !!s.upper, spacing: +s.spacing || 0,
+  })));
   // Per style: the font string, the line box and the baseline in it, in device pixels.
-  const styles = STYLES.map((s) => {
+  function metrics(s, out) {
     const size = s.px * dpr;
     const h = Math.ceil(size * 1.7);
-    return {
-      font: s.weight + size + 'px ' + s.family,
-      upper: s.upper,
-      spacing: s.spacing > 0 ? s.spacing * size + 'px' : '0px',
-      h,
-      // Capitals are about 0.72 em tall: put their middle on the box's middle.
-      baseline: Math.round(h * 0.5 + size * 0.36),
-      cache: new Map(), // text -> entry
-    };
-  });
+    out.font = s.weight + size + 'px ' + s.family;
+    out.upper = s.upper;
+    out.spacing = s.spacing > 0 ? s.spacing * size + 'px' : '0px';
+    out.h = h;
+    // Capitals are about 0.72 em tall: put their middle on the box's middle.
+    out.baseline = Math.round(h * 0.5 + size * 0.36);
+    return out;
+  }
+  const styles = defs.map((s) => metrics(s, { cache: new Map() /* text -> entry */ }));
 
   // pages[i]: { tex, shelves: [{ y, h, x }], nextY, used (frame of the latest place), entries: [[styleIndex, text]] }
   const pages = [];
@@ -108,15 +178,7 @@ export function createTextProvider(gl, options) {
   let dead = false;
 
   function newPage() {
-    const tex = gl.createTexture();
-    const prev = gl.getParameter(gl.TEXTURE_BINDING_2D);
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.ALPHA, pageSize, pageSize, 0, gl.ALPHA, gl.UNSIGNED_BYTE, null);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.bindTexture(gl.TEXTURE_2D, prev);
+    const tex = gpu.create(pageSize);
     const p = { tex, shelves: [], nextY: 0, used: frame, entries: [] };
     pages.push(p);
     st.pages = pages.length;
@@ -172,7 +234,9 @@ export function createTextProvider(gl, options) {
       ctx.textBaseline = 'alphabetic';
     };
     setup();
-    const advance = Math.min(Math.ceil(ctx.measureText(shown).width), pageSize - 4);
+    const full = Math.ceil(ctx.measureText(shown).width);
+    const advance = Math.min(full, pageSize - 4);
+    const drawn = full > pageSize - 4 ? 1 : shown !== text ? 2 : 0;
     const w = advance + 2, h = s.h;       // the run's rectangle
     const cw = w + 2, ch = h + 2;         // with the 1 px clear border around it
 
@@ -195,19 +259,10 @@ export function createTextProvider(gl, options) {
     ctx.fillStyle = '#fff';
     ctx.fillText(shown, 2, 1 + s.baseline);
 
-    const prev = gl.getParameter(gl.TEXTURE_BINDING_2D);
-    const flip = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);
-    const premul = gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.bindTexture(gl.TEXTURE_2D, p.tex);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, cell.x, cell.y, gl.ALPHA, gl.UNSIGNED_BYTE, canvas);
-    gl.bindTexture(gl.TEXTURE_2D, prev);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flip);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premul);
+    gpu.upload(p.tex, cell.x, cell.y, canvas);
 
     const x = cell.x + 1, y = cell.y + 1;
-    const e = { w, h, u0: x / pageSize, v0: y / pageSize, u1: (x + w) / pageSize, v1: (y + h) / pageSize, page: pi, advance, epoch: st.epoch };
+    const e = { w, h, u0: x / pageSize, v0: y / pageSize, u1: (x + w) / pageSize, v1: (y + h) / pageSize, page: pi, advance, epoch: st.epoch, drawn };
     s.cache.set(text, e);
     p.entries.push([si, text]);
     p.used = frame;
@@ -244,6 +299,21 @@ export function createTextProvider(gl, options) {
       const p = pages[page];
       return p ? p.tex : null;
     },
+    /**
+     * A new device pixel ratio: every style is measured again and every page emptied, so every
+     * string is rasterised again at the new size; `epoch` goes up by one. Also the way to pick
+     * up a webfont that finished loading (call it with the same ratio).
+     */
+    setDpr(d) {
+      if (dead) throw new Error('holon-draw text: setDpr() after destroy()');
+      dpr = d > 0 ? +d : 1;
+      provider.dpr = dpr;
+      for (let i = 0; i < styles.length; i++) { styles[i].cache.clear(); metrics(defs[i], styles[i]); }
+      for (const p of pages) { p.entries.length = 0; p.shelves.length = 0; p.nextY = 0; }
+      st.entries = 0;
+      st.epoch++;
+      provider.epoch = st.epoch;
+    },
     /** Starts a frame: the page-use clock moves on and `rasterised` returns to 0. */
     beginFrame() {
       frame++;
@@ -256,7 +326,7 @@ export function createTextProvider(gl, options) {
     destroy() {
       if (dead) return;
       dead = true;
-      for (const p of pages) gl.deleteTexture(p.tex);
+      for (const p of pages) gpu.remove(p.tex);
       pages.length = 0;
       for (const s of styles) s.cache.clear();
       st.pages = 0; st.entries = 0;

@@ -40,9 +40,9 @@ This file is the canonical engineering guide for coding agents and contributors 
 
 ---
 
-## 2. The 24 Closed UX Primitives (`CSD/5` Draft 3 at `v1.0-rc21-wire` & `holon-draw` Profile B)
+## 2. The 24 Closed UX Primitives (`CSD/5` Draft 4 at `v1.0-rc23` & `holon-draw` Profile B)
 
-Per Issue #3 and the lead's decision (2026-11-15), CEWPOS is re-based on **`CSD/5` draft 3** (`manifests/ui_primitives.json` in `CIRISConstitution` at `v1.0-rc21-wire`, vendored at `epistemic-ui/ui_primitives.json` and implemented in `view-forms-spike/src/csd5.rs` over `CIRISHolon`'s `holon-draw` crate): **24 primitives, 60 closed slots, 17 read-bound states, 12 laws (`L1`–`L12`), 4 shell prefixes (`circle`, `tab`, `nav`, `screen`), and the derived tag grammar**.
+Per Issue #3 and the lead's decision (2026-11-15), CEWPOS is re-based on **`CSD/5` draft 4** (`manifests/ui_primitives.json` in `CIRISConstitution` at `v1.0-rc23` @ `8e07257a92`, vendored at `epistemic-ui/ui_primitives.json` and implemented in `view-forms-spike/src/csd5.rs` over `CIRISHolon`'s `holon-draw` crate): **24 primitives, 60 closed slots, 17 read-bound states, 3 write-in-flight outcomes, 13 laws (`L1`–`L13`), 4 shell prefixes (`circle`, `tab`, `nav`, `screen`), and the derived tag grammar**.
 
 ### 2.1 The 24 `CSD/5` Primitives, Prefixes, and 60 Closed Slots (`csd5.rs` & `ui_primitives.json`)
 
@@ -124,9 +124,9 @@ If an item on screen has a `☰` hamburger button, it is a signed CEG attestatio
 
 ---
 
-## 4. Full-Stack `ciris-server` (`v0.5.250` on `release/0.5.250`) Crate Consumption & First-Run Entry
+## 4. Full-Stack `ciris-server` (0.6 Candidate on `feat/0.6-v62-47`) Crate Consumption & First-Run Entry
 
-CEWPOS consumes [`CIRISServer`](https://github.com/CIRISAI/CIRISServer) directly as a Rust crate at **`branch = "release/0.5.250"`** (`v0.5.250`, bundling `ciris-persist v61.4.2`, `ciris-edge v45.1.7`, and `ciris-verify v22.2.0` in `view-forms-spike/Cargo.toml` and `attestation-calculus-spike/Cargo.toml`).
+CEWPOS consumes [`CIRISServer`](https://github.com/CIRISAI/CIRISServer) directly as a Rust crate at **`branch = "feat/0.6-v62-47"`** (0.6 candidate, bundling `ciris-persist v62.0.2`, `ciris-edge v47.0.0`, `ciris-verify v23.9.0`, and `ciris-kernel v0.6.2` in `view-forms-spike/Cargo.toml` and `attestation-calculus-spike/Cargo.toml`).
 
 ### 4.1 Starting CEWPOS Directly into First-Run (`T0`)
 ```bash
@@ -139,13 +139,13 @@ python3 start_first_run.py --check
 
 ### 4.2 Building the Full-Stack `cewpos-node` Binary & Running Rust Tests
 ```bash
-# 1. Run the 30 Attestation Calculus tests (with ciris-verify v22.2.0)
+# 1. Run the 30 Attestation Calculus tests (with ciris-verify v23.9.0)
 cargo test --manifest-path attestation-calculus-spike/Cargo.toml
 
 # 2. Run the 33 View-Forms, CSD/5 (24 Primitives) & holon-draw Profile B tests (GPU-free & wasm-portable)
 cargo test --manifest-path view-forms-spike/Cargo.toml --no-default-features
 
-# 3. Build the unified full-stack cewpos-node binary (CIRISServer v0.5.250 + holon-draw CSD/5 Spatial Scene)
+# 3. Build the unified full-stack cewpos-node binary (CIRISServer 0.6 candidate + holon-draw CSD/5 Spatial Scene)
 cargo build --manifest-path view-forms-spike/Cargo.toml --no-default-features --features fullstack --bin cewpos-node
 ```
 

@@ -10,9 +10,9 @@ description = "Typed view-form spike: a real CEG `scores` attestation -> pure to
 # --no-default-features to keep it GPU-free and wasm-portable.
 default = ["render"]
 render = ["dep:bevy", "dep:image"]
-# fullstack: consumes ciris-server directly as a crate at branch "release/0.5.250" (which
-# re-exports ciris_server::ciris_persist v61.4.2 and ciris-edge v45.1.7) and
-# boots the full-stack CEWPOS node via ciris_server::serve_with_adapter.
+# fullstack: consumes ciris-server directly as a crate at branch "feat/0.6-v62-47" (0.6 candidate,
+# which re-exports ciris_server::ciris_persist v62.0.2 and links ciris-edge v47.0.0 / ciris-verify v23.9.0)
+# and boots the full-stack CEWPOS node via ciris_server::serve_with_adapter.
 fullstack = [
     "dep:ciris-server",
     "dep:tokio",
@@ -32,7 +32,7 @@ name = "render"
 path = "src/bin/render.rs"
 required-features = ["render"]
 
-# Full-stack CEWPOS node consuming ciris-server (tag v0.5.245) as a crate via Adapter.
+# Full-stack CEWPOS node consuming ciris-server (0.6 candidate: feat/0.6-v62-47) as a crate via Adapter.
 [[bin]]
 name = "cewpos-node"
 path = "src/bin/cewpos_node.rs"
@@ -54,8 +54,9 @@ serde_json = "1"
 bevy = { version = "0.19", optional = true }
 image = { version = "0.25", optional = true }
 
-# Full-stack ciris-server consumption directly from branch release/0.5.250 (v0.5.250).
-ciris-server = { git = "https://github.com/CIRISAI/CIRISServer", branch = "release/0.5.250", default-features = false, optional = true }
+# Full-stack ciris-server consumption directly from 0.6 candidate branch feat/0.6-v62-47.
+# Note: pkcs11 is enabled to avoid the uncompiled #[cfg(not(feature = "pkcs11"))] branch in accord.rs at b724229 (cryptoki builds on all targets).
+ciris-server = { git = "https://github.com/CIRISAI/CIRISServer", branch = "feat/0.6-v62-47", default-features = false, features = ["pkcs11"], optional = true }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync"], optional = true }
 axum = { version = "0.8", optional = true }
 anyhow = { version = "1", optional = true }

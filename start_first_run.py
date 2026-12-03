@@ -6,8 +6,9 @@ What it does:
      always boots in genuine First-Run state (`is_first_run = true`, `root.none`, `node.unclaimed`,
      with a fresh `0600 <CIRIS_HOME>/claim_pin`).
   2. Builds (if not already built) and launches the full-stack `cewpos-node` binary consuming
-     `ciris-server v0.5.250` (`branch = "release/0.5.250"`, `ciris-persist v61.4.2`, `ciris-edge v45.1.7`)
-     and `CIRISHolon`'s `holon-draw` (`CSD/5` draft 3, 24 primitives) on `127.0.0.1:4243`.
+     `ciris-server` 0.6 candidate (`branch = "feat/0.6-v62-47"`, `ciris-persist v62.0.2`,
+     `ciris-edge v47.0.0`, `ciris-verify v23.9.0`, `ciris-kernel v0.6.2`)
+     and `CIRISHolon`'s `holon-draw` (`CSD/5` draft 4, `v1.0-rc23`, 24 primitives, 13 laws) on `127.0.0.1:4243`.
   3. Waits for `GET /health`, `GET /v1/setup/status`, and the `0600 claim_pin` file to materialize.
   4. Starts the CEWPOS Epistemic UI & reverse-proxy server (`serve_cewpos.py`) on `127.0.0.1:8787`
      pointed at that fresh `CIRIS_HOME` and opens onto the First-Run Setup Wizard
@@ -59,7 +60,7 @@ def http_get_json(url: str, timeout: float = 3.0) -> tuple[int, dict[str, Any]]:
 def ensure_binary_built() -> Path:
     if BIN_PATH.exists():
         return BIN_PATH
-    print("[CEWPOS First-Run] Building full-stack cewpos-node (ciris-server 0.5.250 + holon-draw)...", flush=True)
+    print("[CEWPOS First-Run] Building full-stack cewpos-node (ciris-server 0.6 candidate + holon-draw)...", flush=True)
     subprocess.run(
         [
             "cargo",
@@ -84,12 +85,15 @@ def wait_for_first_run_node(node_url: str, home_dir: Path, timeout_secs: float =
         st, health = http_get_json(f"{node_url}/health")
         if st == 200 and pin_file.exists():
             _, setup_st = http_get_json(f"{node_url}/v1/setup/status")
+            setup_opts_st, setup_opts = http_get_json(f"{node_url}/v1/setup/options")
             _, node_code = http_get_json(f"{node_url}/v1/federation/node-code")
             _, csd5_draw = http_get_json(f"{node_url}/cewpos/v1/csd5-holon-draw")
             st_mode = oct(stat.S_IMODE(pin_file.stat().st_mode))
             return {
                 "health": health,
                 "setup_status": setup_st,
+                "setup_options_status": setup_opts_st,
+                "setup_options": setup_opts,
                 "node_code": node_code,
                 "csd5_holon_draw": csd5_draw,
                 "claim_pin_mode": st_mode,
@@ -102,7 +106,7 @@ def wait_for_first_run_node(node_url: str, home_dir: Path, timeout_secs: float =
 def main() -> int:
     parser = argparse.ArgumentParser(description="Start CEWPOS directly into First-Run Setup (T0).")
     parser.add_argument("--home", default="/tmp/cewpos_first_run", help="Fresh CIRIS_HOME directory")
-    parser.add_argument("--key-id", default="cewpos-250-first-run", help="Initial node key ID")
+    parser.add_argument("--key-id", default="cewpos-06-first-run", help="Initial node key ID")
     parser.add_argument("--node-port", type=int, default=4243, help="ciris-server read/write API port (default 4243; transport port is node_port - 1)")
     parser.add_argument("--port", type=int, default=8787, help="CEWPOS Epistemic UI HTTP port")
     parser.add_argument("--keep-home", action="store_true", help="Do not wipe CIRIS_HOME before starting")
@@ -178,8 +182,9 @@ def main() -> int:
         print("=" * 78)
         print("  CEWPOS FIRST-RUN ENTRY POINT (T0: root.none · node.unclaimed)")
         print("=" * 78)
-        print(f"  CIRISServer Crate : v{health.get('version', '0.5.250')} (release/0.5.250)")
-        print(f"  Screen Standard   : {csd5_meta.get('standard', 'CSD/5')} draft {csd5_meta.get('draft', 3)} ({csd5_meta.get('pinned_tag', 'v1.0-rc21-wire')})")
+        print(f"  CIRISServer Crate : v{health.get('version', '0.5.255')} (0.6 candidate: feat/0.6-v62-47)")
+        print(f"  Setup Options 0.6 : HTTP {info['setup_options_status']} (shaping={info['setup_options'].get('shaping', {}).get('node_class', 'n/a')})")
+        print(f"  Screen Standard   : {csd5_meta.get('standard', 'CSD/5')} draft {csd5_meta.get('draft', 4)} ({csd5_meta.get('pinned_tag', 'v1.0-rc23')})")
         print(f"  Fresh CIRIS_HOME  : {home_dir}")
         print(f"  0600 claim_pin    : {home_dir / 'claim_pin'} (mode {info['claim_pin_mode']})")
         print(f"  NodeCode          : {node_code}")
@@ -191,10 +196,12 @@ def main() -> int:
 
         if args.check:
             assert is_first_run is True, f"Expected is_first_run=True, got {is_first_run}"
+            assert info["setup_options_status"] == 200, f"Expected 200 from GET /v1/setup/options, got {info['setup_options_status']}"
+            assert "shaping" in info["setup_options"], "Expected 0.6 shaping block in GET /v1/setup/options"
             assert info["claim_pin_mode"] == "0o600", f"Expected 0o600 claim_pin, got {info['claim_pin_mode']}"
             assert ui_ready is True, "UI proxy /cewpos/local-node did not report claim_pin_exists=True"
             assert csd5_meta.get("standard") == "CSD/5", "CSD/5 holon-draw endpoint check failed"
-            print("[PASS] CEWPOS First-Run Entry Point verified end-to-end.", flush=True)
+            print("[PASS] CEWPOS First-Run Entry Point verified end-to-end (Server 0.6 candidate).", flush=True)
             shutdown()
             return 0
 

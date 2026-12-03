@@ -1,11 +1,12 @@
-//! csd5.rs — The Screen Standard (`CSD/5` draft 3, `manifests/ui_primitives.json` at `v1.0-rc21-wire`)
+//! csd5.rs — The Screen Standard (`CSD/5` draft 4, `manifests/ui_primitives.json` at `v1.0-rc23`)
 //! and `holon-draw` Profile B Whole-Screen Composition Layer (`INTERFACE.md` §1, §2, §8, §9, §10).
 //!
 //! Unites:
 //! 1. **The 24 Closed UX Primitives (`Csd5Primitive`)** and **60 Closed Slots (`Csd5Slot`)**, replacing
 //!    the superseded 12-primitive (`P1`–`P12`) taxonomy (Issue #3).
-//! 2. **The 17 Exact Read-Bound States (`Csd5State`)** and **4 Read Outcomes (`ReadOutcome`)** (`L2`, `L3`).
-//! 3. **The 12 Screen Laws (`Csd5Law::L1`..`L12`)** and **5 Write Verbs (`Csd5WriteVerb`)** (`L6`).
+//! 2. **The 17 Exact Read-Bound States (`Csd5State`)**, **4 Read Outcomes (`ReadOutcome`)**, and
+//!    **3 Write Outcomes (`WriteOutcome`)** (`L2`, `L3`, `L13`).
+//! 3. **The 13 Screen Laws (`Csd5Law::L1`..`L13`)** and **5 Write Verbs (`Csd5WriteVerb`)** (`L6`).
 //! 4. **The Derived Tag Grammar (`L1`, `INTERFACE.md` §10.1)**:
 //!    - Instance / Slot tag: `prefix '_' surface '_' instance [ '__' slot ] [ '.' key ]` (slot BEFORE key!).
 //!    - Shell tag: `shell_prefix '_' name` (`circle`, `tab`, `nav`, `screen`).
@@ -18,19 +19,21 @@
 
 use crate::epistemic_scene::{EpistemicNode, EpistemicScene};
 use holon_draw::{
+    digest::sha256 as holon_sha256,
     ui::{FakeText, Text, BODY, BUTTON, HEADING, SMALL, STATUS},
-    Acuity, Batch, Camera, Frame, Instance, Kind, Scene as DrawScene, Shown, Tile, PARAMS_NEUTRAL,
+    Acuity, Batch, Bind, Camera, Frame, Instance, Kind, Scene as DrawScene, Shown, Tile,
+    PARAMS_NEUTRAL,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-/// Pinned `CIRISConstitution` commit for `manifests/ui_primitives.json` (`v1.0-rc21-wire`).
-pub const CSD5_PINNED_TAG: &str = "v1.0-rc21-wire";
-pub const CSD5_PINNED_COMMIT: &str = "e6fd7c6071ced5d0dcdd7f578e7fa9625e5bf16c";
+/// Pinned `CIRISConstitution` commit for `manifests/ui_primitives.json` (`v1.0-rc23`).
+pub const CSD5_PINNED_TAG: &str = "v1.0-rc23";
+pub const CSD5_PINNED_COMMIT: &str = "8e07257a927b2167efe2b539c042ce7f4b76b1ac";
 pub const CSD5_STANDARD: &str = "CSD/5";
-pub const CSD5_DRAFT: u32 = 3;
+pub const CSD5_DRAFT: u32 = 4;
 
-/// Embedded copy of `manifests/ui_primitives.json` vendored at `v1.0-rc21-wire`.
+/// Embedded copy of `manifests/ui_primitives.json` vendored at `v1.0-rc23`.
 pub const UI_PRIMITIVES_JSON: &str = include_str!("../../epistemic-ui/ui_primitives.json");
 
 // ============================================================================
@@ -237,7 +240,32 @@ impl Csd5WriteVerb {
     }
 }
 
-/// The 12 Laws of the Screen Standard (`L1`–`L12`).
+/// The 3 write-in-flight outcomes of `CSD/5` draft 4 (`write_outcomes` in `ui_primitives.json`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WriteOutcome {
+    Pending,
+    Failed,
+    Done,
+}
+
+impl WriteOutcome {
+    pub const ALL: [WriteOutcome; 3] = [
+        WriteOutcome::Pending,
+        WriteOutcome::Failed,
+        WriteOutcome::Done,
+    ];
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            WriteOutcome::Pending => "pending",
+            WriteOutcome::Failed => "failed",
+            WriteOutcome::Done => "done",
+        }
+    }
+}
+
+/// The 13 Laws of the Screen Standard (`L1`–`L13`, CSD/5 draft 4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Csd5Law {
     L1,
@@ -252,10 +280,11 @@ pub enum Csd5Law {
     L10,
     L11,
     L12,
+    L13,
 }
 
 impl Csd5Law {
-    pub const ALL: [Csd5Law; 12] = [
+    pub const ALL: [Csd5Law; 13] = [
         Csd5Law::L1,
         Csd5Law::L2,
         Csd5Law::L3,
@@ -268,6 +297,7 @@ impl Csd5Law {
         Csd5Law::L10,
         Csd5Law::L11,
         Csd5Law::L12,
+        Csd5Law::L13,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -284,6 +314,7 @@ impl Csd5Law {
             Csd5Law::L10 => "L10",
             Csd5Law::L11 => "L11",
             Csd5Law::L12 => "L12",
+            Csd5Law::L13 => "L13",
         }
     }
 }
@@ -1032,7 +1063,10 @@ impl CompiledHolonScreen {
                 return Err(LawViolation {
                     law: Csd5Law::L12,
                     tag: (*val_tag).to_string(),
-                    message: format!("Sent value tag '{val_tag}' is not legible on screen"),
+                    message: format!(
+                        "Sent value tag '{val_tag}' is not legible on screen (on_screen={}, bounds={:?}, why={:?})",
+                        val_shown.on_screen, val_shown.bounds, val_shown.why
+                    ),
                 });
             }
             let expected_hash = fnv1a_str(expected_str);
@@ -1054,14 +1088,15 @@ impl CompiledHolonScreen {
 }
 
 /// Colours matching `holon_draw::ui` and CEWPOS spatial slabs.
-const SLAB_BG: [u8; 4] = [0x14, 0x1c, 0x26, 235];
-const SLAB_BORDER: [u8; 4] = [0x4b, 0x6b, 0x94, 140];
+/// Grounds are opaque (`alpha = 255`) so `holon-draw` can certify WCAG contrast (`L12` legibility).
+const SLAB_BG: [u8; 4] = [0x14, 0x1c, 0x26, 255];
+const SLAB_BORDER: [u8; 4] = [0x24, 0x35, 0x4d, 255];
 const TEXT_PAPER: [u8; 4] = [0xed, 0xe9, 0xdf, 255];
 const TEXT_MUTED: [u8; 4] = [0x8b, 0x98, 0xa9, 255];
-const ACCENT_GREEN: [u8; 4] = [0x23, 0x69, 0x57, 240];
+const ACCENT_GREEN: [u8; 4] = [0x23, 0x69, 0x57, 255];
 const ACCENT_AMBER: [u8; 4] = [0xd4, 0x9a, 0x36, 255];
 const ACCENT_RED: [u8; 4] = [0xbb, 0x4c, 0x2e, 255];
-const ACCENT_BLUE: [u8; 4] = [0x2b, 0x5b, 0x84, 240];
+const ACCENT_BLUE: [u8; 4] = [0x2b, 0x5b, 0x84, 255];
 
 /// Push a tagged `Kind::Quad` (in device pixels) and a tagged `Kind::Run` label onto `marks`.
 #[allow(clippy::too_many_arguments)]
@@ -1103,6 +1138,10 @@ fn emit_box_and_run(
             r.aux = [p.u0, p.v0, p.u1];
             r.angle = p.v1;
             r.variant = p.page;
+            r.bind = Bind::Source {
+                sha256: holon_sha256(label.as_bytes()),
+                drawn: p.drawn,
+            };
             if pin {
                 r = r.pinned();
             }
@@ -1145,6 +1184,10 @@ fn emit_glyph_and_run(
     r.aux = [p.u0, p.v0, p.u1];
     r.angle = p.v1;
     r.variant = p.page;
+    r.bind = Bind::Source {
+        sha256: holon_sha256(label.as_bytes()),
+        drawn: p.drawn,
+    };
     if pin {
         r = r.pinned();
     }
@@ -2775,16 +2818,15 @@ fn compile_one_node(
                 h_root,
                 true, // L12: Field is pinned
             );
-            // Caret line (`INTERFACE.md` §9)
+            // Caret line (`INTERFACE.md` §9) — positioned beside the input box so it does not occlude the `h_root` quad/run.
             let mut caret = Instance::new(
                 Kind::Line,
-                [x + 12.0, *y + 6.0, 0.0],
+                [x + 0.70 * w + 4.0, *y + 6.0, 0.0],
                 [1.5, 0.0, 0.0],
             )
             .colour(TEXT_PAPER)
-            .tagged(h_root)
             .pinned();
-            caret.aux = [x + 12.0, *y + 24.0, 0.0];
+            caret.aux = [x + 0.70 * w + 4.0, *y + 24.0, 0.0];
             marks.push(caret);
 
             emit_box_and_run(
@@ -5034,18 +5076,25 @@ mod tests {
     use std::collections::BTreeSet;
 
     #[test]
-    fn vendored_ui_primitives_json_matches_24_primitives_60_slots_17_states_12_laws() {
+    fn vendored_ui_primitives_json_matches_24_primitives_60_slots_17_states_13_laws() {
         let raw: serde_json::Value =
             serde_json::from_str(UI_PRIMITIVES_JSON).expect("valid vendored ui_primitives.json");
 
         assert_eq!(raw["_meta"]["standard"], "CSD/5");
-        assert_eq!(raw["_meta"]["draft"], 3);
+        assert_eq!(raw["_meta"]["draft"], 4);
 
         // 1. Check 4 shell prefixes
         let shell_obj = raw["shell_prefixes"].as_object().unwrap();
         assert_eq!(shell_obj.len(), 4);
         for sp in ShellPrefix::ALL {
             assert!(shell_obj.contains_key(sp.as_str()));
+        }
+
+        // 1b. Check 3 write_outcomes (CSD/5 draft 4)
+        let write_outcomes_obj = raw["write_outcomes"].as_object().unwrap();
+        assert_eq!(write_outcomes_obj.len(), 3);
+        for wo in WriteOutcome::ALL {
+            assert!(write_outcomes_obj.contains_key(wo.as_str()));
         }
 
         // 2. Check 5 write verbs
@@ -5071,9 +5120,9 @@ mod tests {
             assert!(!st.default_form_label().is_empty());
         }
 
-        // 4. Check 12 laws
+        // 4. Check 13 laws (L1-L13 in CSD/5 draft 4)
         let laws_obj = raw["laws"].as_object().unwrap();
-        assert_eq!(laws_obj.len(), 12);
+        assert_eq!(laws_obj.len(), 13);
         for law in Csd5Law::ALL {
             assert!(laws_obj.contains_key(law.as_str()));
         }
