@@ -88,7 +88,7 @@ canvas#c:active {
 // Community/Town/Club Hall, Server Tower, Key, AI Helper, E-Stop Switch, and
 // Screen Plaque is packed into 52-byte `holon-draw` records.
 // ═══════════════════════════════════════════════════════════════════════════
-import { createDrawer, KIND, INSTANCE_BYTES, PARAM, PARAMS_NEUTRAL, VARIANT_ROUND, VARIANT_ORIENT, VARIANT_FLOW, GLYPH, MATERIAL, PRISM_FLAT, PRISM_GABLE_X, PRISM_GABLE_Y, PRISM_HIPPED, PRISM_SHED, PRISM_PYRAMID, PRISM_COURTYARD } from './holon/draw.js';
+import { createDrawer, KIND, INSTANCE_BYTES, PARAM, PARAMS_NEUTRAL, VARIANT_ROUND, VARIANT_ORIENT, VARIANT_FLOW, VARIANT_STROKE, VARIANT_GRADIENT, DISC_CANOPY_FIELD, GLYPH, MATERIAL, PRISM_FLAT, PRISM_GABLE_X, PRISM_GABLE_Y, PRISM_HIPPED, PRISM_SHED, PRISM_PYRAMID, PRISM_COURTYARD } from './holon/draw.js';
 import { createTextProvider } from './holon/text.js';
 import { predictBuilding, REGIONAL_PRESETS } from './geo/regional_model.js';
 
@@ -991,7 +991,7 @@ const screenBg   = new HolonBatch(KIND.QUAD, true, 32);
 const screenFg   = new HolonBatch(KIND.QUAD, true, 32);
 const screenDots = new HolonBatch(KIND.DISC, true, 32);
 const screenRuns = new HolonBatch(KIND.RUN, true, 64);
-const screenBatches = [screenBg, screenFg, screenDots, screenRuns];
+const screenBatches = [screenFg, screenBg, screenDots, screenRuns];
 
 function placeRun(str, style) { return text.place(str, style); }
 function drawRun(e, cxCss, cyCss, rgba) {
@@ -1061,9 +1061,9 @@ function emitStoryBubble(Wcss, Hcss) {
   const sx = Wcss * 0.5;
   const sy = 14 + h * 0.5;
   const x = sx - w * 0.5, y = sy - h * 0.5;
-  const edge = [col[0], col[1], col[2], 205];
-  screenBg.add(sx * dpr, sy * dpr, 0, w * dpr, h * dpr, 0, 12 * dpr, 0, 0, 0, edge, 0);
-  screenFg.add(sx * dpr, sy * dpr, 0, (w - 3) * dpr, (h - 3) * dpr, 0, 10.5 * dpr, 0, 0, 0, RGBA.plaque, 0);
+  const edge = [col[0], col[1], col[2], 215];
+  screenFg.add(sx * dpr, sy * dpr, 0, w * dpr, h * dpr, 0, 11 * dpr, 0, 0, 0, RGBA.plaque, 0);
+  screenBg.add(sx * dpr, sy * dpr, 0, w * dpr, h * dpr, 0, 11 * dpr, 1.8 * dpr, 0, 0, edge, VARIANT_STROKE);
   const ty0 = y + 18;
   screenDots.add((x + 15) * dpr, ty0 * dpr, 0, 4.0 * dpr, 0, 0, 0, 0, 0, 0, col, 0);
   for (let i = 0; i < etList.length; i++) {
@@ -1073,16 +1073,16 @@ function emitStoryBubble(Wcss, Hcss) {
   for (let i = 0; i < esList.length; i++) {
     drawRun(esList[i], sx, sy0 + i * sLineH, RGBA.muted);
   }
-  // Subtle bottom-right native holon-draw pill linking to CIRIS Web4 Draft 0.6 (PDF)
+  // Subtle bottom-right native holon-draw pill linking to CIRIS Web4 Draft 0.6 (PDF) using VARIANT_STROKE
   const pdfLabel = placeRun(compact ? 'Web4 0.6 PDF' : 'CIRIS Web4 Draft 0.6 (PDF)', LSTYLE.SUB);
   if (pdfLabel) {
     const pw = pdfLabel.w / dpr + 30;
     const ph = 28;
     const px = Wcss - 14 - pw * 0.5;
     const py = Hcss - 14 - ph * 0.5;
-    const pEdge = [RGBA.green[0], RGBA.green[1], RGBA.green[2], 165];
-    screenBg.add(px * dpr, py * dpr, 0, pw * dpr, ph * dpr, 0, 10 * dpr, 0, 0, 0, pEdge, 0);
-    screenFg.add(px * dpr, py * dpr, 0, (pw - 2.5) * dpr, (ph - 2.5) * dpr, 0, 8.5 * dpr, 0, 0, 0, RGBA.plaque, 0);
+    const pEdge = [RGBA.green[0], RGBA.green[1], RGBA.green[2], 185];
+    screenFg.add(px * dpr, py * dpr, 0, pw * dpr, ph * dpr, 0, 9.5 * dpr, 0, 0, 0, RGBA.plaque, 0);
+    screenBg.add(px * dpr, py * dpr, 0, pw * dpr, ph * dpr, 0, 9.5 * dpr, 1.4 * dpr, 0, 0, pEdge, VARIANT_STROKE);
     screenDots.add((px - pw * 0.5 + 11) * dpr, py * dpr, 0, 3.0 * dpr, 0, 0, 0, 0, 0, 0, RGBA.green, 0);
     drawRun(pdfLabel, px + 5, py, RGBA.white);
     web4PillRect = { x0: px - pw * 0.5, x1: px + pw * 0.5, y0: py - ph * 0.5, y1: py + ph * 0.5 };
@@ -1143,9 +1143,9 @@ function emitPlaques(labels, obstacles, vp, Wcss, Hcss, topReserve = 0) {
   for (const p of items) {
     clampItem(p);
     const x = p.sx - p.w / 2, y = p.sy - p.h / 2;
-    const edge = [p.col[0], p.col[1], p.col[2], 185];
-    screenBg.add(p.sx * dpr, p.sy * dpr, 0, p.w * dpr, p.h * dpr, 0, 10 * dpr, 0, 0, 0, edge, 0);
-    screenFg.add(p.sx * dpr, p.sy * dpr, 0, (p.w - 3) * dpr, (p.h - 3) * dpr, 0, 8.5 * dpr, 0, 0, 0, RGBA.plaque, 0);
+    const edge = [p.col[0], p.col[1], p.col[2], 195];
+    screenFg.add(p.sx * dpr, p.sy * dpr, 0, p.w * dpr, p.h * dpr, 0, 9.5 * dpr, 0, 0, 0, RGBA.plaque, 0);
+    screenBg.add(p.sx * dpr, p.sy * dpr, 0, p.w * dpr, p.h * dpr, 0, 9.5 * dpr, 1.5 * dpr, 0, 0, edge, VARIANT_STROKE);
     const ty = p.es ? y + 18 : y + p.h * 0.5;
     screenDots.add((x + 13) * dpr, ty * dpr, 0, 4 * dpr, 0, 0, 0, 0, 0, 0, p.col, 0);
     drawRun(p.et, p.sx + 6, ty, RGBA.white);
@@ -1655,6 +1655,10 @@ const flatDiscs = new HolonBatch(KIND.DISC, false, 16);
 const lawn = (x, z) => 0.5 + 0.25 * Math.sin(x * 0.11 + 1.3) * Math.cos(z * 0.09 - 0.4) + 0.25 * Math.sin((x + z) * 0.05 + 2.1);
 ground.params[PARAM.TEX] = 0.9;
 ground.params.set([0, 0, 1.6, 1.6], PARAM.NOISE);
+flats.params[PARAM.TEX] = 0.45;
+flats.params.set([0, 0, 1.8, 1.8], PARAM.NOISE);
+flatDiscs.params[PARAM.TEX] = 0.52;
+flatDiscs.params.set([0, 0, 1.4, 1.4], PARAM.NOISE);
 const SEG = 7.75;
 for (const sz of STREETS_Z) {
   for (let x = -31 + SEG / 2; x < 31; x += SEG) {
@@ -1867,7 +1871,7 @@ const FLOWS = [
       [0, 'DOCUMENT', TINT.paper, 5.8, 2.0],
     ],
     shelves: [
-      { at: [-1.5, 4.2, 11.6], slots: [['PHOTO', TINT.photo, 0], ['DOCUMENT', TINT.paper, 0]] },
+      { at: [-1.5, 3.85, 11.6], slots: [['PHOTO', TINT.photo, 0], ['DOCUMENT', TINT.paper, 0]] },
       { at: [2.6, 3.2, 11.4], slots: [['PHOTO', TINT.photo, 6.3], ['DOCUMENT', TINT.paper, 7.8]] },
     ] },
   // 2. CEWP Beat: While your phone sleeps, your always-on Home Box holds sealed envelopes, then delivers them when your phone wakes!
@@ -2073,7 +2077,7 @@ const CEWP_GLOBE = (() => {
   const stars    = new HolonBatch(KIND.SPHERE, false, 256);
   const ocean    = new HolonBatch(KIND.SPHERE, false, 4);
   const sunGlint = new HolonBatch(KIND.SPHERE, false, 8);
-  const land     = new HolonBatch(KIND.TRIANGLE, false, 24000);
+  const land     = new HolonBatch(KIND.TRIANGLE, false, 48000);
   const grid     = new HolonBatch(KIND.LINE, false, 512);
   const borders  = new HolonBatch(KIND.LINE, false, 4096);
   const rivers   = new HolonBatch(KIND.LINE, false, 4096);
@@ -2081,6 +2085,12 @@ const CEWP_GLOBE = (() => {
   const lights   = new HolonBatch(KIND.SPHERE, false, 1024);
   const hubs     = new HolonBatch(KIND.SPHERE, false, 64);
   const arcs     = new HolonBatch(KIND.LINE, false, 1024);
+  // Activate holon-draw's camera-facing pixel-width RIBBON engine feature (slots 22-23)
+  grid.ribbon = true;
+  borders.ribbon = true;
+  rivers.ribbon = true;
+  coasts.ribbon = true;
+  arcs.ribbon = true;
   const atmo1    = new HolonBatch(KIND.SPHERE, false, 4);
   const atmo2    = new HolonBatch(KIND.SPHERE, false, 4);
   const atmo3    = new HolonBatch(KIND.SPHERE, false, 4);
@@ -2111,18 +2121,18 @@ const CEWP_GLOBE = (() => {
   atmo2.add(0, 0, 0, GLOBE_R * 1.036, 0, 0, 0, 0, 0, 0, [68, 152, 255, 18], MATERIAL.GLOW);
   atmo3.add(0, 0, 0, GLOBE_R * 1.064, 0, 0, 0, 0, 0, 0, [48, 122, 245, 11], MATERIAL.GLOW);
 
-  // 3. Subtle 30-degree latitude / longitude graticule
-  const gCol = [48, 86, 134, 34];
+  // 3. Subtle 30-degree latitude / longitude graticule (camera-facing RIBBON)
+  const gCol = [48, 86, 134, 38];
   for (let lat = -60; lat <= 60; lat += 30) {
     for (let lon = -180; lon < 180; lon += 10) {
       const a = llToGlobe(lat, lon, GLOBE_R * 1.002), b = llToGlobe(lat, lon + 10, GLOBE_R * 1.002);
-      grid.add(a[0], a[1], a[2], 0.014, 0, 0, b[0], b[1], b[2], 0, gCol, 0);
+      grid.add(a[0], a[1], a[2], 0.7 * dpr, 0, 0, b[0], b[1], b[2], 0, gCol, 0);
     }
   }
   for (let lon = -180; lon < 180; lon += 30) {
     for (let lat = -80; lat < 80; lat += 10) {
       const a = llToGlobe(lat, lon, GLOBE_R * 1.002), b = llToGlobe(lat + 10, lon, GLOBE_R * 1.002);
-      grid.add(a[0], a[1], a[2], 0.014, 0, 0, b[0], b[1], b[2], 0, gCol, 0);
+      grid.add(a[0], a[1], a[2], 0.7 * dpr, 0, 0, b[0], b[1], b[2], 0, gCol, 0);
     }
   }
 
@@ -2168,34 +2178,100 @@ const CEWP_GLOBE = (() => {
         gBlob(lat, lon, 23, 12, 9, 24) + gBlob(lat, lon, 24, 46, 8, 12) +
         gBlob(lat, lon, 34, -110, 7, 10) + gBlob(lat, lon, -25, 130, 7, 14) + gBlob(lat, lon, 41, 78, 7, 18)
       );
-      r = lerp(r, 118 + n * 20, arid * 0.72);
-      g = lerp(g, 108 + n * 16, arid * 0.72);
-      b = lerp(b, 80 + n * 12, arid * 0.72);
-      const snow = Math.min(1, Math.max(0, (aLat - 63) / 10) + gBlob(lat, lon, 72, -40, 11, 16));
-      r = lerp(r, 152, snow * 0.75);
-      g = lerp(g, 164, snow * 0.75);
-      b = lerp(b, 174, snow * 0.75);
+      r = lerp(r, 124 + n * 20, arid * 0.72);
+      g = lerp(g, 112 + n * 16, arid * 0.72);
+      b = lerp(b, 82 + n * 12, arid * 0.72);
+      // Major mountain relief chains (Himalayas/Tibet, Andes, Rockies, Alps, East African Rift)
+      const relief = Math.min(1,
+        gBlob(lat, lon, 31, 86, 5, 12) + gBlob(lat, lon, -18, -69, 14, 3.2) +
+        gBlob(lat, lon, 44, -110, 10, 4.5) + gBlob(lat, lon, 46.5, 10, 2.2, 5.5) +
+        gBlob(lat, lon, 4, 37, 8, 3.5)
+      );
+      r = lerp(r, 116 + n * 14, relief * 0.48);
+      g = lerp(g, 114 + n * 14, relief * 0.48);
+      b = lerp(b, 118 + n * 14, relief * 0.48);
+      const snow = Math.min(1, Math.max(0, (aLat - 63) / 10) + gBlob(lat, lon, 72, -40, 11, 16) + relief * 0.35);
+      r = lerp(r, 158, snow * 0.78);
+      g = lerp(g, 170, snow * 0.78);
+      b = lerp(b, 182, snow * 0.78);
       return [Math.round(r), Math.round(g), Math.round(b), 255];
     };
 
-    const STEP_DEG = 2.5;
+    // Adaptive coastline subdivision + Marching-Squares corner clipping (2.5° interior -> 0.625° coasts!)
     const rLand = GLOBE_R * 1.004;
-    for (let lat = -86; lat < 86; lat += STEP_DEG) {
-      for (let lon = -180; lon < 180; lon += STEP_DEG) {
-        const cLat = lat + STEP_DEG * 0.5, cLon = lon + STEP_DEG * 0.5;
-        if (!isLand(cLat, cLon)) continue;
+    const emitTri = (a, b, c, col) => land.add(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], 0, col, 0);
+    const emitLandCell = (lat, lon, step, depth) => {
+      const mLat = lat + step * 0.5, mLon = lon + step * 0.5;
+      const b00 = isLand(lat, lon);
+      const b10 = isLand(lat, lon + step);
+      const b11 = isLand(lat + step, lon + step);
+      const b01 = isLand(lat + step, lon);
+      const cnt = (b00 ? 1 : 0) + (b10 ? 1 : 0) + (b11 ? 1 : 0) + (b01 ? 1 : 0);
+      if (cnt === 0) {
+        // Also check center at top level so small islands aren't missed
+        if (depth === 0 && isLand(mLat, mLon)) {
+          const h = step * 0.5;
+          emitLandCell(lat, lon, h, 1); emitLandCell(lat, mLon, h, 1);
+          emitLandCell(mLat, lon, h, 1); emitLandCell(mLat, mLon, h, 1);
+        }
+        return;
+      }
+      if (cnt === 4) {
         const p00 = llToGlobe(lat, lon, rLand);
-        const p10 = llToGlobe(lat, lon + STEP_DEG, rLand);
-        const p11 = llToGlobe(lat + STEP_DEG, lon + STEP_DEG, rLand);
-        const p01 = llToGlobe(lat + STEP_DEG, lon, rLand);
-        const col = biomeColor(cLat, cLon);
-        land.add(p00[0], p00[1], p00[2], p10[0], p10[1], p10[2], p11[0], p11[1], p11[2], 0, col, 0);
-        land.add(p00[0], p00[1], p00[2], p11[0], p11[1], p11[2], p01[0], p01[1], p01[2], 0, col, 0);
+        const p10 = llToGlobe(lat, lon + step, rLand);
+        const p11 = llToGlobe(lat + step, lon + step, rLand);
+        const p01 = llToGlobe(lat + step, lon, rLand);
+        const col = biomeColor(mLat, mLon);
+        emitTri(p00, p10, p11, col);
+        emitTri(p00, p11, p01, col);
+        return;
+      }
+      if (depth < 2) {
+        const h = step * 0.5;
+        emitLandCell(lat, lon, h, depth + 1);
+        emitLandCell(lat, mLon, h, depth + 1);
+        emitLandCell(mLat, lon, h, depth + 1);
+        emitLandCell(mLat, mLon, h, depth + 1);
+        return;
+      }
+      // Leaf boundary cell (0.625°): diagonal corner clipping for smooth coastlines
+      const col = biomeColor(mLat, mLon);
+      const p00 = llToGlobe(lat, lon, rLand);
+      const p10 = llToGlobe(lat, lon + step, rLand);
+      const p11 = llToGlobe(lat + step, lon + step, rLand);
+      const p01 = llToGlobe(lat + step, lon, rLand);
+      const eS  = llToGlobe(lat, mLon, rLand);
+      const eE  = llToGlobe(mLat, lon + step, rLand);
+      const eN  = llToGlobe(lat + step, mLon, rLand);
+      const eW  = llToGlobe(mLat, lon, rLand);
+      if (cnt === 1) {
+        if (b00) emitTri(p00, eS, eW, col);
+        else if (b10) emitTri(p10, eE, eS, col);
+        else if (b11) emitTri(p11, eN, eE, col);
+        else emitTri(p01, eW, eN, col);
+      } else if (cnt === 2) {
+        if (b00 && b10) { emitTri(p00, p10, eE, col); emitTri(p00, eE, eW, col); }
+        else if (b10 && b11) { emitTri(eS, p10, p11, col); emitTri(eS, p11, eN, col); }
+        else if (b11 && b01) { emitTri(eW, eE, p11, col); emitTri(eW, p11, p01, col); }
+        else if (b01 && b00) { emitTri(p00, eS, eN, col); emitTri(p00, eN, p01, col); }
+        else if (b00 && b11) { emitTri(p00, eS, eW, col); emitTri(p11, eN, eE, col); }
+        else { emitTri(p10, eE, eS, col); emitTri(p01, eW, eN, col); }
+      } else if (cnt === 3) {
+        if (!b00) { emitTri(eS, p10, p11, col); emitTri(eS, p11, p01, col); emitTri(eS, p01, eW, col); }
+        else if (!b10) { emitTri(p00, eS, eE, col); emitTri(p00, eE, p11, col); emitTri(p00, p11, p01, col); }
+        else if (!b11) { emitTri(p00, p10, eE, col); emitTri(p00, eE, eN, col); emitTri(p00, eN, p01, col); }
+        else { emitTri(p00, p10, p11, col); emitTri(p00, p11, eN, col); emitTri(p00, eN, eW, col); }
+      }
+    };
+    const STEP_DEG = 2.5;
+    for (let lat = -85; lat < 85; lat += STEP_DEG) {
+      for (let lon = -180; lon < 180; lon += STEP_DEG) {
+        emitLandCell(lat, lon, STEP_DEG, 0);
       }
     }
     land.globe = GLOBE_LIGHT_LAND;
 
-    // Crisp CEWP-style ice-blue coastlines (L[2]), subtle country borders (L[3]), and rivers (L[4])
+    // Crisp CEWP-style ice-blue coastlines (L[2]), subtle country borders (L[3]), and rivers (L[4]) via RIBBON
     const cCol = [104, 196, 236, 225];
     const bCol = [94, 128, 164, 105];
     const rCol = [74, 148, 206, 145];
@@ -2203,21 +2279,21 @@ const CEWP_GLOBE = (() => {
       for (let j = 0; j + 1 < pl.length; j++) {
         const a = llToGlobe(pl[j][0], pl[j][1], GLOBE_R * 1.008);
         const b = llToGlobe(pl[j + 1][0], pl[j + 1][1], GLOBE_R * 1.008);
-        coasts.add(a[0], a[1], a[2], 0.048, 0, 0, b[0], b[1], b[2], 0, cCol, VARIANT_ROUND);
+        coasts.add(a[0], a[1], a[2], 1.55 * dpr, 0, 0, b[0], b[1], b[2], 0, cCol, VARIANT_ROUND);
       }
     }
     for (const pl of L[3]) {
       for (let j = 0; j + 1 < pl.length; j++) {
         const a = llToGlobe(pl[j][0], pl[j][1], GLOBE_R * 1.006);
         const b = llToGlobe(pl[j + 1][0], pl[j + 1][1], GLOBE_R * 1.006);
-        borders.add(a[0], a[1], a[2], 0.022, 0, 0, b[0], b[1], b[2], 0, bCol, 0);
+        borders.add(a[0], a[1], a[2], 0.85 * dpr, 0, 0, b[0], b[1], b[2], 0, bCol, 0);
       }
     }
     for (const pl of L[4]) {
       for (let j = 0; j + 1 < pl.length; j++) {
         const a = llToGlobe(pl[j][0], pl[j][1], GLOBE_R * 1.006);
         const b = llToGlobe(pl[j + 1][0], pl[j + 1][1], GLOBE_R * 1.006);
-        rivers.add(a[0], a[1], a[2], 0.020, 0, 0, b[0], b[1], b[2], 0, rCol, 0);
+        rivers.add(a[0], a[1], a[2], 0.95 * dpr, 0, 0, b[0], b[1], b[2], 0, rCol, 0);
       }
     }
     coasts.globe = GLOBE_LIGHT_LINE;
@@ -2249,9 +2325,14 @@ const CEWP_GLOBE = (() => {
       const lo = cLo + (crng() + crng() - 1) * sLo;
       if (!isLandFn(la, lo)) continue;
       const lp = llToGlobe(la, lo, GLOBE_R * 1.010);
-      const bright = 0.65 + crng() * 0.35;
-      lights.add(lp[0], lp[1], lp[2], 0.042 + crng() * 0.048, 0, 0, 0, 0, 0, 0,
-        [255, Math.round(188 + bright * 34), Math.round(92 + bright * 46), Math.round(190 + bright * 60)], MATERIAL.GLOW);
+      const sunDot = (lp[0] * GLOBE_SUN[0] + lp[1] * GLOBE_SUN[1] + lp[2] * GLOBE_SUN[2]) / (GLOBE_R * 1.010);
+      const tNight = Math.max(0, Math.min(1, (0.16 - sunDot) / 0.34));
+      const nightBoost = tNight * tNight * (3 - 2 * tNight); // Bright golden city glow on the night hemisphere!
+      const bright = 0.55 + crng() * 0.45;
+      const rad = (0.036 + crng() * 0.044) * (0.72 + nightBoost * 0.55);
+      const alpha = Math.round((115 + nightBoost * 135) * bright);
+      lights.add(lp[0], lp[1], lp[2], rad, 0, 0, 0, 0, 0, 0,
+        [255, Math.round(184 + bright * 42), Math.round(86 + bright * 54), Math.min(255, alpha)], MATERIAL.GLOW);
     }
   }
   for (const h of GLOBE_HUBS) {
@@ -2280,10 +2361,10 @@ const CEWP_GLOBE = (() => {
       const rr = GLOBE_R * 1.015 + Math.sin(Math.PI * u) * peakLift;
       pts.push([vx / vl * rr, vy / vl * rr, vz / vl * rr]);
     }
-    const rgba = [Math.round(colF[0] * 255), Math.round(colF[1] * 255), Math.round(colF[2] * 255), 225];
+    const rgba = [Math.round(colF[0] * 255), Math.round(colF[1] * 255), Math.round(colF[2] * 255), 228];
     for (let s = 0; s < segs; s++) {
       const a = pts[s], b = pts[s + 1];
-      arcs.add(a[0], a[1], a[2], 0.072, 0, 0, b[0], b[1], b[2], s / segs, rgba, VARIANT_ROUND | VARIANT_FLOW);
+      arcs.add(a[0], a[1], a[2], 2.8 * dpr, 0, 0, b[0], b[1], b[2], s / segs, rgba, VARIANT_ROUND | VARIANT_FLOW);
     }
     arcCurves.push({ pts, iconName, iconTint });
   }
@@ -2548,8 +2629,8 @@ function frame(tms) {
     lastGlobeVp = gVp;
 
     drawList.length = 0;
-    CEWP_GLOBE.arcs.params[PARAM_FLOW] = tSec * (globeBeat === 1 ? 0.30 : 0.44);
-    CEWP_GLOBE.arcs.params[PARAM_FLOW_N] = globeBeat === 1 ? 8 : 5;
+    CEWP_GLOBE.arcs.params[PARAM_FLOW] = tSec * (globeBeat === 1 ? 0.32 : 0.45);
+    CEWP_GLOBE.arcs.params[PARAM_FLOW_N] = globeBeat === 1 ? 2 : 1;
     for (const b of CEWP_GLOBE.staticBatches) {
       b.params[PARAM.FADE] = globeAlpha;
       drawList.push(b);
