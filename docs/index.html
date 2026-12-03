@@ -783,22 +783,12 @@ function buildSmartphone3D(stream, M, accentCol, screenVariant = "key") {
   stream.addBox(mat4Translate(MP, 0.67, 0.42, 0), 0.05, 0.28, 0.06, COL.silver, MAT.titanium);
   stream.addBox(mat4Translate(MP, -0.67, 0.52, 0), 0.05, 0.20, 0.06, COL.silver, MAT.titanium);
   stream.addBox(mat4Translate(MP, -0.67, 0.22, 0), 0.05, 0.20, 0.06, COL.silver, MAT.titanium);
-  stream.addBox(mat4Translate(MP, 0, 0.64, 0.095), 0.90, 0.22, 0.03, accentCol, MAT.glow);
-  if (screenVariant === "key") {
-    const MK = mat4Translate(MP, 0, 0.10, 0.108);
-    stream.addTorusXY(mat4Translate(MK, 0, 0.18, 0), 0.17, 0.045, COL.gold, MAT.brightGlow, 18);
-    stream.addBox(mat4Translate(MK, 0, -0.14, 0), 0.075, 0.38, 0.04, COL.gold, MAT.brightGlow);
-    stream.addBox(mat4Translate(MK, 0.08, -0.22, 0), 0.13, 0.06, 0.04, COL.gold, MAT.brightGlow);
-    stream.addBox(mat4Translate(MK, 0.06, -0.11, 0), 0.10, 0.06, 0.04, COL.gold, MAT.brightGlow);
-  } else {
-    stream.addBox(mat4Translate(MP, 0, 0.25, 0.095), 0.88, 0.30, 0.03, [0.14, 0.22, 0.34, 1], MAT.glass);
-    stream.addBox(mat4Translate(MP, -0.08, 0.30, 0.108), 0.60, 0.065, 0.03, COL.white, MAT.glow);
-    stream.addBox(mat4Translate(MP, -0.14, 0.18, 0.108), 0.48, 0.055, 0.03, accentCol, MAT.glow);
-    stream.addTorusXY(mat4Translate(MP, 0, -0.22, 0.108), 0.20, 0.04, accentCol, MAT.brightGlow, 18);
-    stream.addSphere(mat4Translate(MP, 0, -0.22, 0.108), 0.11, accentCol, MAT.brightGlow);
-  }
-  stream.addBox(mat4Translate(MP, 0, -0.68, 0.095), 0.86, 0.20, 0.03, accentCol, MAT.glow);
-  stream.addBox(mat4Translate(MP, 0, -0.95, 0.095), 0.42, 0.04, 0.03, COL.white, MAT.glow);
+  // Clean OS chrome (slim top accent header + unobstructed dark center canvas + slim bottom dock & home bar)
+  // so dynamically arriving protocol icons render cleanly on the glass without static visual conflict.
+  stream.addBox(mat4Translate(MP, 0, 0.72, 0.095), 0.92, 0.10, 0.025, accentCol, MAT.glow);
+  stream.addBox(mat4Translate(MP, 0, -0.04, 0.092), 0.94, 1.28, 0.015, [0.09, 0.13, 0.19, 1], MAT.matte);
+  stream.addBox(mat4Translate(MP, 0, -0.80, 0.095), 0.84, 0.09, 0.025, accentCol, MAT.glow);
+  stream.addBox(mat4Translate(MP, 0, -0.95, 0.095), 0.42, 0.04, 0.025, COL.white, MAT.glow);
 }
 
 function buildLaptop3D(stream, M, accentCol) {
@@ -832,16 +822,9 @@ function buildLaptop3D(stream, M, accentCol) {
   stream.addSphere(mat4Translate(MScreen, -0.88, 0.55, 0.082), 0.032, COL.red, MAT.glow);
   stream.addSphere(mat4Translate(MScreen, -0.78, 0.55, 0.082), 0.032, COL.amber, MAT.glow);
   stream.addSphere(mat4Translate(MScreen, -0.68, 0.55, 0.082), 0.032, COL.green, MAT.glow);
-  stream.addBox(mat4Translate(MScreen, -0.46, -0.05, 0.065), 1.02, 0.94, 0.02, [0.09, 0.12, 0.18, 1], MAT.matte);
-  stream.addBox(mat4Translate(MScreen, -0.54, 0.26, 0.078), 0.72, 0.07, 0.02, accentCol, MAT.glow);
-  stream.addBox(mat4Translate(MScreen, -0.48, 0.11, 0.078), 0.84, 0.055, 0.02, COL.white, MAT.glow);
-  stream.addBox(mat4Translate(MScreen, -0.58, -0.03, 0.078), 0.64, 0.055, 0.02, COL.blue, MAT.glow);
-  stream.addBox(mat4Translate(MScreen, -0.50, -0.17, 0.078), 0.78, 0.055, 0.02, COL.green, MAT.glow);
-  stream.addBox(mat4Translate(MScreen, -0.60, -0.31, 0.078), 0.58, 0.055, 0.02, accentCol, MAT.glow);
-  stream.addBox(mat4Translate(MScreen, 0.54, -0.05, 0.065), 0.80, 0.94, 0.02, [0.09, 0.12, 0.18, 1], MAT.matte);
-  stream.addTorusXY(mat4Translate(MScreen, 0.54, 0.05, 0.085), 0.23, 0.042, accentCol, MAT.brightGlow, 18);
-  stream.addSphere(mat4Translate(MScreen, 0.54, 0.05, 0.085), 0.11, accentCol, MAT.brightGlow);
-  stream.addBox(mat4Translate(MScreen, 0.54, -0.34, 0.078), 0.60, 0.11, 0.02, accentCol, MAT.glow);
+  // Clean unobstructed dark center workspace + slim bottom accent bar for dynamic on-screen icons
+  stream.addBox(mat4Translate(MScreen, 0, -0.02, 0.064), 1.96, 0.90, 0.015, [0.08, 0.11, 0.17, 1], MAT.matte);
+  stream.addBox(mat4Translate(MScreen, 0, -0.54, 0.068), 1.96, 0.06, 0.02, accentCol, MAT.glow);
 }
 
 // A server tower. `cross` (another stream, undimmed) draws the red X when it is bypassed.
